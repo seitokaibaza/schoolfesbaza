@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>学校祭バザー 完全版</title>
+
+<style>
+body{font-family:sans-serif;margin:0;background:#eef6ff}
+header{background:#0066cc;color:white;padding:10px}
+.container{padding:10px}
+.card{background:white;padding:10px;margin:10px 0;border-radius:10px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.btn{padding:8px;border:none;background:#0066cc;color:white;border-radius:8px}
+.hidden{display:none}
+.input{width:100%;padding:6px;margin:5px 0}
+.product{background:white;padding:10px;border-radius:10px}
+</style>
+</head>
+
+<body>
+
+<header>
+  学校祭バザー
+</header>
+
+<div class="container">
+
+<!-- ログイン -->
+<div id="login" class="card">
+  <h3>ログイン</h3>
+  <button id="googleBtn" class="btn">Googleログイン</button>
+  <input id="roleId" class="input" placeholder="役割ID入力">
+</div>
+
+<!-- メイン -->
+<div id="app" class="hidden">
+
+  <div class="card">
+    <h3>商品一覧</h3>
+    <div id="products" class="grid"></div>
+  </div>
+
+  <!-- 販売者 -->
+  <div id="sellerPanel" class="card hidden">
+    <h3>商品追加（販売者）</h3>
+    <input id="pname" class="input" placeholder="商品名">
+    <input id="pprice" class="input" placeholder="価格">
+    <button class="btn" onclick="addProduct()">追加</button>
+  </div>
+
+  <!-- 管理者 -->
+  <div id="adminPanel" class="card hidden">
+    <h3>売上（管理者）</h3>
+    <div id="sales"></div>
+  </div>
+
+</div>
+
+<!-- カート -->
+<div id="cart" class="card hidden">
+  <h3>カート</h3>
+  <div id="cartList"></div>
+  <button class="btn" onclick="checkout()">購入</button>
+</div>
+
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-app.js";
+import { getAuth, signInWithPopup, GoogleAuthProvider, signOut } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-auth.js";
+import { getFirestore, doc, setDoc } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "xxx",
+  authDomain: "xxx",
+  projectId: "xxx"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const provider = new GoogleAuthProvider();
+
+let role = null;
+let cart = [];
+let sales = [];
+
+let products = [
+  {id:1,name:"唐揚げタコス",price:300},
+  {id:2,name:"焼きそば",price:400}
+];
+
+// ログイン
+document.getElementById("googleBtn").onclick = () => {
+  signInWithPopup(auth, provider).then(async res=>{
+    const user = res.user;
+
+    const id = document.getElementById("roleId").value;
+
+    if(id === "westschoolfesta2025") role = "purchaser";
+    else if(id === "Verkaufen25festa") role = "seller";
+    else if(id === "Seitokai25tmagjp") role = "admin";
+    else return alert("ID違う");
+
+    await setDoc(doc(db,"users",user.uid),{
+      email:user.email,
+      role:role
+    });
+
+    document.getElementById("login").classList.add("hidden");
+    document.getElementById("app").classList.remove("hidden");
+
+    if(role==="seller"){
+      document.getElementById("sellerPanel").classList.remove("hidden");
+    }
+
+    if(role==="admin"){
+      document.getElementById("adminPanel").classList.remove("hidden");
+    }
+
+    render();
+  });
+};
+
+// 商品表示
+function render(){
+  const el=document.getElementById("products");
+  el.innerHTML="";
+
+  products.forEach(p=>{
+    const div=document.createElement("div");
+    div.className="product";
+    div.innerHTML=`${p.name}<br>${p.price}円`;
+    div.onclick=()=>addCart(p);
+    el.appendChild(div);
+  });
+}
+
+// カート
+function addCart(p){
+  cart.push(p);
+  document.getElementById("cart").classList.remove("hidden");
+  renderCart();
+}
+
+function renderCart(){
+  const el=document.getElementById("cartList");
+  el.innerHTML="";
+  cart.forEach(c=>{
+    el.innerHTML+=`<div>${c.name} ${c.price}円</div>`;
+  });
+}
+
+// 購入
+function checkout(){
+  sales.push([...cart]);
+  alert("購入完了");
+  cart=[];
+  renderCart();
+}
+
+// 商品追加（販売者）
+window.addProduct = function(){
+  if(role!=="seller") return;
+
+  const name=document.getElementById("pname").value;
+  const price=Number(document.getElementById("pprice").value);
+
+  products.push({
+    id:products.length+1,
+    name,
+    price
+  });
+
+  render();
+}
+
+// 売上表示（管理者）
+setInterval(()=>{
+  if(role==="admin"){
+    const el=document.getElementById("sales");
+    el.innerHTML="";
+    sales.forEach((s,i)=>{
+      el.innerHTML+=`<div>注文${i+1}: ${s.map(x=>x.name).join(",")}</div>`;
+    });
+  }
+},500);
+
+</script>
+</body>
+</html>
